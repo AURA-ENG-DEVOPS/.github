@@ -1,12 +1,21 @@
-## Hi there 👋
+# AURA-ENG-DEVOPS
 
-<!--
+Padrões compartilhados de engenharia e automação para os repositórios da Aura Minerals.
 
-**Here are some ideas to get you started:**
+## O que mantemos
 
-🙋‍♀️ A short introduction - what is your organization all about?
-🌈 Contribution guidelines - how can the community get involved?
-👩‍💻 Useful resources - where can the community find your docs? Is there anything else the community should know?
-🍿 Fun facts - what does your team eat for breakfast?
-🧙 Remember, you can do mighty things with the power of [Markdown](https://docs.github.com/github/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax)
--->
+- Workflow reutilizável para build e deploy de aplicações com Docker Compose.
+- Template de workflow para iniciar rapidamente um pipeline de aplicação.
+- [`repo-app-template`](https://github.com/AURA-ENG-DEVOPS/repo-app-template), com estrutura de aplicação, documentação e exemplos de configuração.
+
+## Fluxo de entrega
+
+As aplicações promovem mudanças por pull request no fluxo:
+
+```text
+dev -> hml -> main
+```
+
+Cada repositório configura seus próprios environments, secrets, variables, `CODEOWNERS` e parâmetros de serviço.
+
+Consulte o [repositório de workflows compartilhados](https://github.com/AURA-ENG-DEVOPS/.github) para conhecer a arquitetura e os padrões disponíveis.

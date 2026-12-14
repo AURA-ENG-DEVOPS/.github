@@ -5,33 +5,65 @@ on:
     branches: [dev, hml, main]
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   deploy-dev:
     if: github.ref == 'refs/heads/dev'
     uses: AURA-ENG-DEVOPS/.github/.github/workflows/deploy-docker-compose.yml@main
+    # Para uma aplicação com secrets, mapeie somente os slots necessários:
+    # secrets:
+    #   runtime_secret_1: ${{ secrets.POSTGRES_PASSWORD }}
+    #   runtime_secret_2: ${{ secrets.AUTH_SECRET }}
     with:
       environment: dev
       runner_label: runner-devhml
       service: "[AJUSTAR: nome-do-servico]-dev"
+      # runtime_dir: /srv/dev/[AJUSTAR: nome-do-servico]
+      # runtime_files: |
+      #   secret:runtime_secret_1:secrets-app/POSTGRES_PASSWORD:1000:1000
+      #   secret:runtime_secret_1:secrets-db/postgres_password:70:70
+      #   var:PUBLIC_URL:config-app/PUBLIC_URL:1000:1000
       # host_dirs: |
       #   /srv/dev/[AJUSTAR: nome-do-servico]/data
 
   deploy-hml:
     if: github.ref == 'refs/heads/hml'
     uses: AURA-ENG-DEVOPS/.github/.github/workflows/deploy-docker-compose.yml@main
+    # Repita o mesmo mapeamento de secrets usado em dev:
+    # secrets:
+    #   runtime_secret_1: ${{ secrets.POSTGRES_PASSWORD }}
+    #   runtime_secret_2: ${{ secrets.AUTH_SECRET }}
     with:
       environment: hml
       runner_label: runner-devhml
       service: "[AJUSTAR: nome-do-servico]-hml"
+      # runtime_dir: /srv/hml/[AJUSTAR: nome-do-servico]
+      # runtime_files: |
+      #   secret:runtime_secret_1:secrets-app/POSTGRES_PASSWORD:1000:1000
+      #   secret:runtime_secret_1:secrets-db/postgres_password:70:70
+      #   var:PUBLIC_URL:config-app/PUBLIC_URL:1000:1000
       # host_dirs: |
       #   /srv/hml/[AJUSTAR: nome-do-servico]/data
 
   deploy-prd:
     if: github.ref == 'refs/heads/main'
     uses: AURA-ENG-DEVOPS/.github/.github/workflows/deploy-docker-compose.yml@main
+    # Repita o mesmo mapeamento de secrets usado em dev e hml:
+    # secrets:
+    #   runtime_secret_1: ${{ secrets.POSTGRES_PASSWORD }}
+    #   runtime_secret_2: ${{ secrets.AUTH_SECRET }}
     with:
       environment: prd
       runner_label: runner-prd
       service: "[AJUSTAR: nome-do-servico]-prd"
+      # runtime_dir: /srv/prd/[AJUSTAR: nome-do-servico]
+      # runtime_reject_value: PREENCHER
+      # runtime_files: |
+      #   secret:runtime_secret_1:secrets-app/POSTGRES_PASSWORD:1000:1000
+      #   secret:runtime_secret_1:secrets-db/postgres_password:70:70
+      #   var:PUBLIC_URL:config-app/PUBLIC_URL:1000:1000
       # host_dirs: |
       #   /srv/prd/[AJUSTAR: nome-do-servico]/data
