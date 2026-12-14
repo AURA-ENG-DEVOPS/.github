@@ -120,7 +120,7 @@ flowchart LR
 
 O reusable faz checkout, cria os diretórios solicitados, grava os arquivos de runtime, calcula a tag, constrói a imagem, publica no GHCR e atualiza somente o serviço indicado. Em `prd`, também publica a tag `latest`. A limpeza mantém cinco versões do pacote e remove imagens locais que não estão em uso.
 
-Execuções do mesmo serviço compartilham o grupo de concorrência `deploy-<service>`: somente uma execução é processada por vez, e uma execução já iniciada não é cancelada por outra.
+Execuções do mesmo serviço compartilham o grupo de concorrência `deploy-<service>`: somente uma execução é processada por vez, e uma execução já iniciada não é cancelada por outra. O GitHub mantém apenas uma execução pendente por grupo; se uma nova execução for enfileirada, a pendente anterior pode ser substituída pela mais recente.
 
 ## Ambientes e promoção
 
