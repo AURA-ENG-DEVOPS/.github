@@ -1,7 +1,7 @@
 {
   "name": "Deploy Docker Compose",
   "description": "Constrói e atualiza um serviço via Docker Compose usando o workflow reutilizável central da AURA-ENG-DEVOPS.",
-  "iconName": "docker",
+  "iconName": "octicon container",
   "categories": ["Deployment"],
   "filePatterns": ["docker-compose.yml", "Dockerfile"]
 }

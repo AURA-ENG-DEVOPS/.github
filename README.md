@@ -111,9 +111,9 @@ flowchart LR
     P[Push ou execução manual] --> E[GitHub Environment]
     E --> R[Runner self-hosted]
     R --> H[Prepara diretórios e runtime files]
-    H --> B[Build com Docker Compose]
-    B --> T[Tag <env>.<sha7>]
-    T --> G[Publica no GHCR]
+    H --> T[Calcula tag ambiente.sha7]
+    T --> B[Build com Docker Compose]
+    B --> G[Publica no GHCR]
     G --> U[Atualiza o serviço com docker compose up]
     U --> C[Limpa imagens e versões antigas]
 ```
