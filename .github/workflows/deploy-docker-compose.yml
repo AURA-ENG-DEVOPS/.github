@@ -37,6 +37,11 @@ on:
           Nome do GitHub Environment (dev/hml/prd) pra aplicar nesse deploy
         required: true
         type: string
+      sha:
+        description: "SHA completo opcional a ser publicado; se vazio usa o SHA da execucao"
+        required: false
+        type: string
+        default: ""
       push_to_registry:
         description: >
           Publica a imagem no GHCR depois do build, com tag de ambiente e SHA
@@ -103,8 +108,21 @@ jobs:
       run:
         working-directory: ${{ inputs.working_directory }}
     steps:
+      - name: Validar SHA informado
+        if: ${{ inputs.sha != '' }}
+        working-directory: .
+        env:
+          DEPLOY_SHA: ${{ inputs.sha }}
+        run: |
+          if ! printf '%s' "$DEPLOY_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::sha invalido; esperado SHA completo de 40 caracteres hexadecimais"
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha != '' && inputs.sha || github.sha }}
 
       - name: Criar diretorios no host
         if: ${{ inputs.host_dirs != '' }}
@@ -251,10 +269,12 @@ jobs:
             '
 
       - name: Calcula tag da imagem (ambiente e SHA)
+        env:
+          DEPLOY_SHA: ${{ inputs.sha != '' && inputs.sha || github.sha }}
         run: |
           OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           REMOTE_IMAGE="ghcr.io/$OWNER_LC/${{ inputs.service }}"
-          SHA_SHORT="${GITHUB_SHA:0:7}"
+          SHA_SHORT="${DEPLOY_SHA:0:7}"
           ENVIRONMENT="${{ inputs.environment }}"
           case "$ENVIRONMENT" in
             dev) TAG="dev.$SHA_SHORT" ;;
