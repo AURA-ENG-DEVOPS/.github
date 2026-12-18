@@ -1,0 +1,135 @@
+name: Deploy Producao (Freshservice)
+
+on:
+  workflow_call:
+    inputs:
+      gmud_id:
+        description: "Numero da GMUD aprovada no Freshservice"
+        required: false
+        type: string
+        default: ""
+      sha:
+        description: "SHA completo aprovado para deploy em producao"
+        required: false
+        type: string
+        default: ""
+      service:
+        description: "Nome do servico no docker-compose.yml a ser construido/atualizado"
+        required: true
+        type: string
+      runner_label:
+        description: "Label do runner self-hosted de producao"
+        required: false
+        type: string
+        default: "runner-prd"
+      compose_file:
+        description: "Caminho do arquivo compose, relativo a raiz do repo"
+        required: false
+        type: string
+        default: "docker-compose.yml"
+      working_directory:
+        description: "Diretorio de trabalho dentro do repo onde o compose deve ser executado"
+        required: false
+        type: string
+        default: "."
+      host_dirs:
+        description: >
+          Caminhos absolutos no host (um por linha) que precisam existir.
+        required: false
+        type: string
+        default: ""
+      host_dirs_owner:
+        description: "uid:gid a aplicar nos host_dirs"
+        required: false
+        type: string
+        default: "1000:1000"
+      push_to_registry:
+        description: >
+          Publica a imagem no GHCR depois do build, com tag de ambiente e SHA
+        required: false
+        type: string
+        default: "true"
+      runtime_dir:
+        description: >
+          Diretorio absoluto no host onde os arquivos de runtime serao gravados
+        required: false
+        type: string
+        default: ""
+      runtime_files:
+        description: >
+          Manifesto opcional: tipo:slot-ou-var:caminho:uid:gid[:opcional], uma entrada por linha
+        required: false
+        type: string
+        default: ""
+      runtime_reject_value:
+        description: >
+          Valor exato que deve ser rejeitado para secrets/vars obrigatorios (ex.: PREENCHER)
+        required: false
+        type: string
+        default: ""
+    secrets:
+      runtime_secret_1:
+        required: false
+      runtime_secret_2:
+        required: false
+      runtime_secret_3:
+        required: false
+      runtime_secret_4:
+        required: false
+      runtime_secret_5:
+        required: false
+      runtime_secret_6:
+        required: false
+      runtime_secret_7:
+        required: false
+      runtime_secret_8:
+        required: false
+      runtime_secret_9:
+        required: false
+      runtime_secret_10:
+        required: false
+      runtime_secret_11:
+        required: false
+      runtime_secret_12:
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  deploy-prd:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == 'AuraMinerals' &&
+      github.triggering_actor == 'AuraMinerals' &&
+      inputs.gmud_id != '' &&
+      inputs.sha != ''
+    uses: ./.github/workflows/deploy-docker-compose.yml
+    with:
+      environment: prd
+      runner_label: ${{ inputs.runner_label }}
+      service: ${{ inputs.service }}
+      compose_file: ${{ inputs.compose_file }}
+      working_directory: ${{ inputs.working_directory }}
+      host_dirs: ${{ inputs.host_dirs }}
+      host_dirs_owner: ${{ inputs.host_dirs_owner }}
+      push_to_registry: ${{ inputs.push_to_registry }}
+      runtime_dir: ${{ inputs.runtime_dir }}
+      runtime_files: ${{ inputs.runtime_files }}
+      runtime_reject_value: ${{ inputs.runtime_reject_value }}
+      sha: ${{ inputs.sha }}
+    secrets:
+      runtime_secret_1: ${{ secrets.runtime_secret_1 }}
+      runtime_secret_2: ${{ secrets.runtime_secret_2 }}
+      runtime_secret_3: ${{ secrets.runtime_secret_3 }}
+      runtime_secret_4: ${{ secrets.runtime_secret_4 }}
+      runtime_secret_5: ${{ secrets.runtime_secret_5 }}
+      runtime_secret_6: ${{ secrets.runtime_secret_6 }}
+      runtime_secret_7: ${{ secrets.runtime_secret_7 }}
+      runtime_secret_8: ${{ secrets.runtime_secret_8 }}
+      runtime_secret_9: ${{ secrets.runtime_secret_9 }}
+      runtime_secret_10: ${{ secrets.runtime_secret_10 }}
+      runtime_secret_11: ${{ secrets.runtime_secret_11 }}
+      runtime_secret_12: ${{ secrets.runtime_secret_12 }}
