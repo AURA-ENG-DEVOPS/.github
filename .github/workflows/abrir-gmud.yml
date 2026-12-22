@@ -100,14 +100,14 @@ jobs:
             --arg subject "[Deploy PRD] $REPOSITORY $SHA_SHORT" \
             --arg description "$DESCRIPTION" \
             --arg email "$REQUESTER_EMAIL" \
-            --arg repositorio "$REPOSITORY" \
-            --arg aplicacao "$APP_NAME" \
-            --arg versao_sha "$SHA" \
-            --arg link_da_execucao "$RUN_URL" \
+            --arg repositrio "$REPOSITORY" \
+            --arg aplicao "$APP_NAME" \
+            --arg versosha "$SHA" \
+            --arg link_da_execuo "$RUN_URL" \
             --arg origem "GitHub" \
             --arg planned_start_date "$PLANNED_START" \
             --arg planned_end_date "$PLANNED_END" \
-            '{subject:$subject, description:$description, email:$email, workspace_id:2, change_type:8, priority:2, impact:2, risk:2, status:1, planned_start_date:$planned_start_date, planned_end_date:$planned_end_date, custom_fields:{repositorio:$repositorio, aplicacao:$aplicacao, versao_sha:$versao_sha, link_da_execucao:$link_da_execucao, origem:$origem}}')
+            '{subject:$subject, description:$description, email:$email, workspace_id:2, change_type:8, priority:2, impact:2, risk:2, status:1, planned_start_date:$planned_start_date, planned_end_date:$planned_end_date, custom_fields:{repositrio:$repositrio, aplicao:$aplicao, versosha:$versosha, link_da_execuo:$link_da_execuo, origem:$origem}}')
 
           AUTH_CONFIG=$(mktemp)
           RESPONSE_FILE=$(mktemp)
