@@ -94,20 +94,37 @@ jobs:
           fi
 
           APP_NAME="${REPOSITORY#*/}"
+          REPOSITORY_OWNER="${REPOSITORY%%/*}"
+          case "$REPOSITORY_OWNER" in
+            BR001-MINERACAO-APOENA) UNIDADE="BR001 - MINERACAO APOENA SA" ;;
+            BR003-AURA-MINERAIS-PARTICIPACOES-LTDA) UNIDADE="BR003 - AURA MINERAIS PARTICIPACOES LTDA" ;;
+            BR005-AURA-ALMAS-MINERACAO-SA) UNIDADE="BR005 - AURA ALMAS MINERACAO SA" ;;
+            BR006-AURA-MATUPA-MINERACAO-LTDA) UNIDADE="BR006 - AURA MATUPA MINERACAO LTDA" ;;
+            BR009-CASCAR-BRASIL-MINERACAO) UNIDADE="BR009 - CASCAR BRASIL MINERACAO LTDA" ;;
+            BR013-MINERACAO-SERRA-GRANDE) UNIDADE="BR013 - MINERAÇÃO SERRA GRANDE" ;;
+            GT001-AURA-ERA-DORADA) UNIDADE="GT001 - AURA ERA DORADA" ;;
+            MX001-ARANZAZU-HOLDING-SA-DE-CV) UNIDADE="MX001 - ARANZAZU HOLDING SA DE CV" ;;
+            *) echo "::error::unidade nao mapeada para a organizacao $REPOSITORY_OWNER"; exit 1 ;;
+          esac
+
           SHA_SHORT="${SHA:0:7}"
           DESCRIPTION="Deploy em producao solicitado pelo GitHub Actions.<br>Repositorio: $REPOSITORY<br>Aplicacao: $APP_NAME<br>Commit: $SHA<br>Autor do PR: ${PR_AUTHOR:-$ACTOR}<br>Merge por: $ACTOR<br>Execucao: $RUN_URL"
           PAYLOAD=$(jq -n \
             --arg subject "[Deploy PRD] $REPOSITORY $SHA_SHORT" \
             --arg description "$DESCRIPTION" \
             --arg email "$REQUESTER_EMAIL" \
+            --arg unidade "$UNIDADE" \
             --arg repositrio "$REPOSITORY" \
             --arg aplicao "$APP_NAME" \
             --arg versosha "$SHA" \
             --arg link_da_execuo "$RUN_URL" \
             --arg origem "GitHub" \
+            --arg justificativa_de_negcio "Deploy em producao solicitado via GitHub Actions." \
+            --arg ambiente_de_teste_utilizado "dev/hml (GitHub Actions)" \
+            --argjson lf_autorizador_de_planto 21000090812 \
             --arg planned_start_date "$PLANNED_START" \
             --arg planned_end_date "$PLANNED_END" \
-            '{subject:$subject, description:$description, email:$email, workspace_id:2, change_type:8, priority:2, impact:2, risk:2, status:1, planned_start_date:$planned_start_date, planned_end_date:$planned_end_date, custom_fields:{repositrio:$repositrio, aplicao:$aplicao, versosha:$versosha, link_da_execuo:$link_da_execuo, origem:$origem}}')
+            '{subject:$subject, description:$description, email:$email, workspace_id:2, change_type:8, priority:2, impact:2, risk:2, status:1, planned_start_date:$planned_start_date, planned_end_date:$planned_end_date, custom_fields:{unidade:$unidade, repositrio:$repositrio, aplicao:$aplicao, versosha:$versosha, link_da_execuo:$link_da_execuo, origem:$origem, lf_autorizador_de_planto:$lf_autorizador_de_planto, justificativa_de_negcio:$justificativa_de_negcio, ambiente_de_teste_utilizado:$ambiente_de_teste_utilizado}}')
 
           AUTH_CONFIG=$(mktemp)
           RESPONSE_FILE=$(mktemp)
