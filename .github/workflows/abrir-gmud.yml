@@ -15,144 +15,135 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: runner-devhml
     steps:
-      - name: Identificar autor do PR
-        id: autor
+      - name: Consultar PR associado
+        id: pr
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
           REPOSITORY: ${{ github.repository }}
           SHA: ${{ github.sha }}
-          ACTOR: ${{ github.actor }}
+          EVENT_HEAD_EMAIL: ${{ github.event.head_commit.author.email }}
         run: |
-          python3 - <<'PY'
-          import json
-          import os
-          import urllib.request
+          set -euo pipefail
+          for tool in curl jq date; do
+            command -v "$tool" >/dev/null 2>&1 || { echo "::error::ferramenta $tool nao encontrada no runner"; exit 1; }
+          done
 
-          author = os.environ["ACTOR"]
-          url = f"https://api.github.com/repos/{os.environ['REPOSITORY']}/commits/{os.environ['SHA']}/pulls"
-          request = urllib.request.Request(
-              url,
-              headers={
-                  "Accept": "application/vnd.github+json",
-                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
-                  "User-Agent": "aura-gmud-workflow",
-                  "X-GitHub-Api-Version": "2022-11-28",
-              },
-          )
-          try:
-              with urllib.request.urlopen(request, timeout=20) as response:
-                  pull_requests = json.loads(response.read().decode("utf-8"))
-              if pull_requests:
-                  author = (pull_requests[0].get("user") or {}).get("login") or author
-          except Exception as exc:
-              print(f"::warning::Nao foi possivel consultar o PR associado: {exc}")
+          api_get() {
+            curl -sS -f \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              "$1"
+          }
 
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"pr_author={author}\n")
-          PY
+          PRS_JSON=$(api_get "$GITHUB_API_URL/repos/$REPOSITORY/commits/$SHA/pulls" || true)
+          PR_JSON=$(printf '%s' "$PRS_JSON" | jq -c 'if type == "array" then (.[0] // {}) else {} end' 2>/dev/null || echo '{}')
+          PR_NUMBER=$(printf '%s' "$PR_JSON" | jq -r '.number // empty')
+          PR_AUTHOR=$(printf '%s' "$PR_JSON" | jq -r '.user.login // empty')
+          PR_CREATED_AT=$(printf '%s' "$PR_JSON" | jq -r '.created_at // empty')
+          PR_HEAD_SHA=$(printf '%s' "$PR_JSON" | jq -r '.head.sha // empty')
+
+          REQUESTER_EMAIL=""
+          if [ -n "$PR_HEAD_SHA" ]; then
+            COMMIT_JSON=$(api_get "$GITHUB_API_URL/repos/$REPOSITORY/commits/$PR_HEAD_SHA" || true)
+            REQUESTER_EMAIL=$(printf '%s' "$COMMIT_JSON" | jq -r '.commit.author.email // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$REQUESTER_EMAIL" ]; then
+            REQUESTER_EMAIL="${EVENT_HEAD_EMAIL:-}"
+          fi
+          if [ -z "$REQUESTER_EMAIL" ]; then
+            echo "::error::Nao foi possivel determinar o e-mail do autor do PR"
+            exit 1
+          fi
+
+          if [ -n "$PR_CREATED_AT" ]; then
+            PLANNED_START="$PR_CREATED_AT"
+          else
+            PLANNED_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          fi
+          START_EPOCH=$(date -u -d "$PLANNED_START" +%s 2>/dev/null || date -u +%s)
+          PLANNED_START=$(date -u -d "@$START_EPOCH" +%Y-%m-%dT%H:%M:%SZ)
+          PLANNED_END=$(date -u -d "@$((START_EPOCH + 86400))" +%Y-%m-%dT%H:%M:%SZ)
+
+          {
+            echo "requester_email=$REQUESTER_EMAIL"
+            echo "pr_number=$PR_NUMBER"
+            echo "pr_author=$PR_AUTHOR"
+            echo "planned_start=$PLANNED_START"
+            echo "planned_end=$PLANNED_END"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Abrir GMUD no Freshservice
         env:
           FRESHSERVICE_API_KEY: ${{ secrets.freshservice_api_key }}
-          FRESHSERVICE_REQUESTER_EMAIL: "[AJUSTAR: email solicitante]"
           FRESHSERVICE_URL: "https://auramineralshelpdesk.freshservice.com"
           REPOSITORY: ${{ github.repository }}
           SHA: ${{ github.sha }}
           ACTOR: ${{ github.actor }}
-          PR_AUTHOR: ${{ steps.autor.outputs.pr_author }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REQUESTER_EMAIL: ${{ steps.pr.outputs.requester_email }}
+          PR_AUTHOR: ${{ steps.pr.outputs.pr_author }}
+          PLANNED_START: ${{ steps.pr.outputs.planned_start }}
+          PLANNED_END: ${{ steps.pr.outputs.planned_end }}
         run: |
-          python3 - <<'PY'
-          import base64
-          import json
-          import os
-          import sys
-          import urllib.error
-          import urllib.request
-          from datetime import datetime, timedelta, timezone
+          set -euo pipefail
+          if [ -z "$FRESHSERVICE_API_KEY" ]; then
+            echo "::error::FRESHSERVICE_API_KEY nao configurada"
+            exit 1
+          fi
 
-          api_key = os.environ.get("FRESHSERVICE_API_KEY", "")
-          if not api_key:
-              print("::error::FRESHSERVICE_API_KEY nao configurada", file=sys.stderr)
-              raise SystemExit(1)
+          APP_NAME="${REPOSITORY#*/}"
+          SHA_SHORT="${SHA:0:7}"
+          DESCRIPTION="Deploy em producao solicitado pelo GitHub Actions.<br>Repositorio: $REPOSITORY<br>Aplicacao: $APP_NAME<br>Commit: $SHA<br>Autor do PR: ${PR_AUTHOR:-$ACTOR}<br>Merge por: $ACTOR<br>Execucao: $RUN_URL"
+          PAYLOAD=$(jq -n \
+            --arg subject "[Deploy PRD] $REPOSITORY $SHA_SHORT" \
+            --arg description "$DESCRIPTION" \
+            --arg email "$REQUESTER_EMAIL" \
+            --arg repositorio "$REPOSITORY" \
+            --arg aplicacao "$APP_NAME" \
+            --arg versao_sha "$SHA" \
+            --arg link_da_execucao "$RUN_URL" \
+            --arg origem "GitHub" \
+            --arg planned_start_date "$PLANNED_START" \
+            --arg planned_end_date "$PLANNED_END" \
+            '{subject:$subject, description:$description, email:$email, workspace_id:2, change_type:8, priority:2, impact:2, risk:2, status:1, planned_start_date:$planned_start_date, planned_end_date:$planned_end_date, custom_fields:{repositorio:$repositorio, aplicacao:$aplicacao, versao_sha:$versao_sha, link_da_execucao:$link_da_execucao, origem:$origem}}')
 
-          repository = os.environ["REPOSITORY"]
-          sha = os.environ["SHA"]
-          actor = os.environ["ACTOR"]
-          pr_author = os.environ.get("PR_AUTHOR") or actor
-          run_url = os.environ["RUN_URL"]
-          requester_email = os.environ["FRESHSERVICE_REQUESTER_EMAIL"]
-          now = datetime.now(timezone.utc).replace(microsecond=0)
-          planned_end = now + timedelta(hours=24)
+          AUTH_CONFIG=$(mktemp)
+          RESPONSE_FILE=$(mktemp)
+          trap 'rm -f "$AUTH_CONFIG" "$RESPONSE_FILE"' EXIT
+          chmod 600 "$AUTH_CONFIG" "$RESPONSE_FILE"
+          printf 'user = "%s:X"\n' "$FRESHSERVICE_API_KEY" > "$AUTH_CONFIG"
 
-          payload = {
-              "subject": f"[Deploy PRD] {repository} {sha[:7]}",
-              "description": (
-                  "Deploy em producao solicitado pelo GitHub Actions.<br>"
-                  f"Repositorio: {repository}<br>"
-                  f"Commit: {sha}<br>"
-                  f"Autor do PR: {pr_author}<br>"
-                  f"Merge por: {actor}<br>"
-                  f"Execucao: {run_url}"
-              ),
-              "email": requester_email,
-              "workspace_id": 2,
-              "change_type": 8,
-              "priority": 2,
-              "impact": 2,
-              "risk": 2,
-              "status": 1,
-              "planned_start_date": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "planned_end_date": planned_end.strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "custom_fields": {
-                  "repositorio": repository,
-                  "versao_sha": sha,
-                  "link_da_execucao": run_url,
-                  "origem": "GitHub",
-              },
-          }
-          url = os.environ["FRESHSERVICE_URL"].rstrip("/") + "/api/v2/changes"
-          authorization = base64.b64encode(f"{api_key}:X".encode("utf-8")).decode("ascii")
-          request = urllib.request.Request(
-              url,
-              data=json.dumps(payload).encode("utf-8"),
-              headers={
-                  "Authorization": f"Basic {authorization}",
-                  "Content-Type": "application/json",
-              },
-              method="POST",
-          )
-          try:
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  body = response.read().decode("utf-8")
-          except urllib.error.HTTPError as exc:
-              error_body = exc.read().decode("utf-8", errors="replace")
-              print(f"::error::Freshservice retornou HTTP {exc.code}: {error_body[:1000]}", file=sys.stderr)
-              raise SystemExit(1)
-          except urllib.error.URLError as exc:
-              print(f"::error::Falha de conexao com o Freshservice: {exc}", file=sys.stderr)
-              raise SystemExit(1)
+          HTTP_CODE=$(curl -sS -o "$RESPONSE_FILE" -w '%{http_code}' \
+            --config "$AUTH_CONFIG" \
+            -H "Content-Type: application/json" \
+            --data "$PAYLOAD" \
+            "${FRESHSERVICE_URL%/}/api/v2/changes") || HTTP_CODE="000"
+          case "$HTTP_CODE" in
+            2??) ;;
+            *)
+              echo "::error::Freshservice retornou HTTP $HTTP_CODE: $(head -c 1000 "$RESPONSE_FILE" | tr '\n' ' ')"
+              exit 1
+              ;;
+          esac
 
-          try:
-              result = json.loads(body)
-          except json.JSONDecodeError:
-              print("::error::Resposta do Freshservice nao e JSON valido", file=sys.stderr)
-              raise SystemExit(1)
+          CHANGE_ID=$(jq -r '.change.id // empty' "$RESPONSE_FILE")
+          if [ -z "$CHANGE_ID" ]; then
+            echo "::error::Resposta do Freshservice sem change.id: $(head -c 1000 "$RESPONSE_FILE" | tr '\n' ' ')"
+            exit 1
+          fi
 
-          change = result.get("change") if isinstance(result, dict) else None
-          change_id = change.get("id") if isinstance(change, dict) else None
-          if not change_id:
-              print(f"::error::Resposta do Freshservice sem change.id: {body[:1000]}", file=sys.stderr)
-              raise SystemExit(1)
-
-          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-          if summary_path:
-              with open(summary_path, "a", encoding="utf-8") as summary:
-                  summary.write("### GMUD aberta no Freshservice\n\n")
-                  summary.write(f"- GMUD: #{change_id}\n")
-                  summary.write(f"- Repositorio: `{repository}`\n")
-                  summary.write(f"- SHA: `{sha}`\n")
-                  summary.write(f"- Autor do PR: `{pr_author}`\n")
-                  summary.write(f"- Execucao: {run_url}\n")
-          print(f"GMUD #{change_id} criada para {repository}@{sha}")
-          PY
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "### GMUD aberta no Freshservice"
+              echo
+              echo "- GMUD: #$CHANGE_ID"
+              echo "- Repositorio: $REPOSITORY"
+              echo "- Aplicacao: $APP_NAME"
+              echo "- SHA: $SHA"
+              echo "- Autor do PR: ${PR_AUTHOR:-$ACTOR}"
+              echo "- Execucao: $RUN_URL"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "GMUD #$CHANGE_ID criada para $REPOSITORY@$SHA"
